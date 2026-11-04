@@ -2,11 +2,30 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+
+def parse_save_mpp(value: float | str | None) -> float | str | None:
+    """Normalize a virtual-stain output MPP independently of the model's input MPP."""
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip().lower() == "native":
+        return "native"
+    message = "save_mpp must be 'native' or a finite positive number (or null for the model resolution)"
+    if isinstance(value, bool):
+        raise ValueError(message)
+    try:
+        mpp = float(value)
+    except (TypeError, ValueError) as e:
+        raise ValueError(message) from e
+    if not math.isfinite(mpp) or mpp <= 0:
+        raise ValueError(message)
+    return mpp
 
 
 @dataclass
@@ -60,12 +79,16 @@ class PipelineConfig:
     batch_size: int = 64
     workers: int = 4
     mpp: float | None = None           # fallback microns-per-pixel for slides that lack it
+    save_mpp: float | str | None = None  # virtual stains: null = model resolution, "native" or output microns/px
     weights_dir: str | None = None     # local folder with weights (otherwise Hugging Face)
     backend: str | None = "auto"       # where the model runs: the HIMICO server by default, or the URL of a `himico serve` server
     mask: MaskConfig = field(default_factory=MaskConfig)
     tissue: TissueConfig = field(default_factory=TissueConfig)
     features: FeatureConfig = field(default_factory=FeatureConfig)
     graph: GraphConfig = field(default_factory=GraphConfig)
+
+    def __post_init__(self):
+        self.save_mpp = parse_save_mpp(self.save_mpp)
 
     # ── workspace ──────────────────────────────────────────────────────────────────────────────────────────────────
     @property
@@ -113,11 +136,12 @@ output: himico_runs          # workspace = <output>/<experiment>/run_<run>/<vari
 experiment: my_cohort
 run: 1
 description: ""
-model: insight-crc            # required: insight-crc | histochrome (see `himico models`)
+model: insight-crc            # required: insight-crc | histochrome | histochrome-v2 (see `himico models`)
 device: auto                  # auto | cuda | cuda:1 | mps | cpu
 batch_size: 64
 workers: 4
 mpp: null                     # fallback microns-per-pixel if a slide does not record it
+save_mpp: null                # virtual stains only: native | positive number; null keeps the model resolution
 weights_dir: null             # folder with the preprocessing weights; otherwise downloaded from Hugging Face
 backend: auto                 # the HIMICO server (API key: `himico login`), or http://gpu-server:8080 (a `himico serve` server)
 

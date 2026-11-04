@@ -100,9 +100,10 @@ def _verify_virtual_stain(name, dev, weights_dir):
     t = time.perf_counter()
     try:
         m = get_model(name)(dev, weights_dir)
-        tile = torch.from_numpy((np.random.default_rng(0).random((1, 256, 256, 3)) * 255).astype(np.uint8))
+        size = m.tile
+        tile = torch.from_numpy((np.random.default_rng(0).random((1, size, size, 3)) * 255).astype(np.uint8))
         a, b = m(tile), m(tile)
-        assert a.shape == (1, 3, 256, 256), a.shape
+        assert a.shape == (1, 3, size, size), a.shape
         assert torch.isfinite(a).all() and a.min() >= 0 and a.max() <= 1
         assert torch.allclose(a, b, atol=1e-5)
         return [(f"{name} weights and network", True,

@@ -60,6 +60,7 @@ def cmd_run(a):
         os.environ["HIMICO_NO_UPDATE_CHECK"] = "1"
     over = {k: v for k, v in dict(output=a.output, experiment=a.experiment, run=a.run, variant=a.variant, model=a.model,
                                   device=a.device, batch_size=a.batch_size, workers=a.workers, mpp=a.mpp,
+                                  save_mpp=a.save_mpp,
                                   weights_dir=a.weights_dir, backend=a.backend).items() if v is not None}
     if a.masks:
         over["masks"] = a.masks
@@ -103,7 +104,8 @@ def cmd_models(a):
         if cls.task == "risk":
             how, extra = "API key (HIMICO server)", f"features: {cls.features}"
         else:
-            how, extra = "runs locally; weights on request", f"{cls.tile} px tiles at {cls.mpp} um/px"
+            how = getattr(cls, "access", "runs locally; weights on request")
+            extra = f"{cls.tile} px tiles at {cls.mpp} um/px"
         print(f"  {name:<14} {cls.description}\n  {'':<14} task: {cls.task}; {how}; {extra}; {cls.paper}")
     print("feature extractors:")
     for name, cls in feature_extractors().items():
@@ -260,6 +262,14 @@ def cmd_view(a):
 
 
 def main(argv=None):
+    from .config import parse_save_mpp
+
+    def save_mpp_arg(value):
+        try:
+            return parse_save_mpp(value)
+        except ValueError as e:
+            raise argparse.ArgumentTypeError(str(e)) from e
+
     p = argparse.ArgumentParser(prog="himico", description="Run HIMICO models (INSIGHT, ...) on whole-slide image cohorts.")
     p.add_argument("--version", action="version", version=__import__("himico").__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -298,6 +308,8 @@ def main(argv=None):
     s.add_argument("--batch-size", type=int)
     s.add_argument("--workers", type=int)
     s.add_argument("--mpp", type=float, help="fallback microns-per-pixel for slides without it")
+    s.add_argument("--save-mpp", type=save_mpp_arg,
+                   help="virtual-stain output microns-per-pixel, or 'native' to match the slide (default: model resolution)")
     s.add_argument("--weights-dir")
     s.add_argument("--backend", help="where the model runs: the HIMICO server (default) or a `himico serve` URL")
     s.add_argument("--stages", help="comma list of mask,tissue,features,graphs,predict (default: all)")
