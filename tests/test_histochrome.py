@@ -1,4 +1,4 @@
-"""Inference contracts for HistoChrome v2, without downloaded models or a GPU."""
+"""Inference contracts for HistoChrome, without downloaded models or a GPU."""
 import json
 from contextlib import contextmanager
 
@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch import nn
 
-from himico.models.histochrome_v2 import HistoChromeV2, UNIStainNet
+from himico.models.histochrome import HistoChrome, UNIStainNet
 
 
 class CoordinateEncoder(nn.Module):
@@ -85,16 +85,18 @@ def test_generator_scaling_labels_guidance_and_rgb_output(monkeypatch):
     assert torch.count_nonzero(output) == 0
 
 
-def test_v2_registers_without_replacing_legacy_model():
+def test_histochrome_registration_and_tile_size():
     from himico import Pipeline
-    from himico.models.histochrome import HistoChrome
-    from himico.registry import get_model
+    from himico.registry import get_model, models
 
+    registered = {
+        name: model for name, model in models().items()
+        if model.__module__ == HistoChrome.__module__
+    }
+    assert registered == {'histochrome': HistoChrome}
     assert get_model('histochrome') is HistoChrome
-    assert get_model('histochrome-v2') is HistoChromeV2
-    assert Pipeline(model='histochrome-v2', device='cpu').stages == ('stain',)
-    assert HistoChrome.tile == 832
-    assert HistoChromeV2.tile == 512
+    assert Pipeline(model='histochrome', device='cpu').stages == ('stain',)
+    assert HistoChrome.tile == 512
 
 
 def test_uint8_adapter_bounds_tile_batches_without_reordering():
@@ -107,7 +109,7 @@ def test_uint8_adapter_bounds_tile_batches_without_reordering():
             self.batch_sizes.append(len(images))
             return images
 
-    model = HistoChromeV2.__new__(HistoChromeV2)
+    model = HistoChrome.__new__(HistoChrome)
     model.device = torch.device('cpu')
     model.net = CaptureNet()
     tiles = (torch.arange(10, dtype=torch.uint8) * 17).view(10, 1, 1, 1).expand(10, 512, 512, 3)
@@ -126,14 +128,14 @@ def test_uint8_adapter_bounds_tile_batches_without_reordering():
 @pytest.mark.parametrize('shape,dtype', [((1, 256, 256, 3), torch.uint8),
                                         ((1, 512, 512, 3), torch.float32)])
 def test_uint8_adapter_rejects_incompatible_tiles(shape, dtype):
-    model = HistoChromeV2.__new__(HistoChromeV2)
+    model = HistoChrome.__new__(HistoChrome)
     model.device = torch.device('cpu')
     with pytest.raises(ValueError, match='uint8 RGB tiles'):
         model(torch.zeros(shape, dtype=dtype))
 
 
 def test_autocast_support_uses_requested_cuda_device_and_restores_selection(monkeypatch):
-    from himico.models.histochrome_v2 import _autocast_dtype
+    from himico.models.histochrome import _autocast_dtype
 
     current = {'index': 0}
     selected = []
@@ -168,7 +170,7 @@ def test_autocast_support_uses_requested_cuda_device_and_restores_selection(monk
 def local_export(tmp_path, monkeypatch):
     """Use the real export reader with a tiny generator and no foundation download."""
     from safetensors.torch import save_file
-    from himico.models import histochrome_v2
+    from himico.models import histochrome
 
     class TinyGenerator(nn.Module):
         num_classes = 2
@@ -191,15 +193,15 @@ def local_export(tmp_path, monkeypatch):
     weights_path = tmp_path / 'model.safetensors'
     config_path.write_text(json.dumps(config))
     save_file({'generator.scale': torch.tensor(2.5)}, str(weights_path))
-    paths = {histochrome_v2.CONFIG_KEY: config_path, histochrome_v2.WEIGHTS_KEY: weights_path}
-    monkeypatch.setattr(histochrome_v2.weights, 'resolve', lambda key, folder: paths[key])
-    monkeypatch.setattr(histochrome_v2, 'SPADEUNetGenerator', TinyGenerator)
-    monkeypatch.setattr(histochrome_v2, '_load_encoder', lambda folder: nn.Identity())
+    paths = {histochrome.CONFIG_KEY: config_path, histochrome.WEIGHTS_KEY: weights_path}
+    monkeypatch.setattr(histochrome.weights, 'resolve', lambda key, folder: paths[key])
+    monkeypatch.setattr(histochrome, 'SPADEUNetGenerator', TinyGenerator)
+    monkeypatch.setattr(histochrome, '_load_encoder', lambda folder: nn.Identity())
     return config, config_path, weights_path
 
 
 def test_local_export_restores_prefixed_generator_weights(local_export):
-    model = HistoChromeV2(torch.device('cpu'), weights_dir='local-weights')
+    model = HistoChrome(torch.device('cpu'), weights_dir='local-weights')
 
     assert model.net.generator.scale.item() == 2.5
     assert not model.net.training
@@ -213,7 +215,7 @@ def test_local_export_rejects_mismatched_generator_weights(local_export):
     _, _, weights_path = local_export
     save_file({'generator.unexpected': torch.tensor(2.5)}, str(weights_path))
     with pytest.raises(RuntimeError, match='state_dict'):
-        HistoChromeV2(torch.device('cpu'))
+        HistoChrome(torch.device('cpu'))
 
 
 def test_local_export_rejects_unrestored_foundation_adapters(local_export):
@@ -222,7 +224,7 @@ def test_local_export_rejects_unrestored_foundation_adapters(local_export):
     config_path.write_text(json.dumps(config))
 
     with pytest.raises(ValueError, match='LoRA'):
-        HistoChromeV2(torch.device('cpu'))
+        HistoChrome(torch.device('cpu'))
 
 
 def test_virtual_stain_verification_uses_model_tile_size(monkeypatch):
@@ -243,7 +245,7 @@ def test_virtual_stain_verification_uses_model_tile_size(monkeypatch):
             return torch.zeros(1, 3, 512, 512)
 
     monkeypatch.setattr(registry, 'get_model', lambda name: FixedSizeStainer)
-    result = _verify_virtual_stain('histochrome-v2', torch.device('cpu'), None)
+    result = _verify_virtual_stain('histochrome', torch.device('cpu'), None)
 
     assert result[0][1], result
     assert shapes == [(1, 512, 512, 3), (1, 512, 512, 3)]

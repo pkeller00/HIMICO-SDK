@@ -1,8 +1,9 @@
 """Virtual staining of a whole slide with an image-to-image model (e.g. HistoChrome, H&E -> multiplex IHC).
 
-As in HistoChromeCode's infer.py: tiles of `model.tile` px at `model.mpp` with `model.overlap` px overlap, kept when
-their Otsu tissue fraction is at least `model.min_tissue` (TIAToolbox SlidingWindowPatchExtractor, same grid), model
-outputs clamped to [0, 1], overlaps blended with a Hann window, background white, saved as a pyramidal OME-TIFF
+Tiles of `model.tile` px at `model.mpp` with `model.overlap` px overlap are kept when
+their Otsu tissue fraction is at least `model.min_tissue` (TIAToolbox SlidingWindowPatchExtractor).
+Model outputs are clamped to [0, 1], overlaps blended with a Hann window, and uncovered pixels filled white
+before saving as a pyramidal OME-TIFF
 (JPEG, quality 87). The default output resolution is the model's MPP; save_mpp selects a custom export resolution
 or the input slide's native X/Y resolution while model inference keeps its trained resolution.
 

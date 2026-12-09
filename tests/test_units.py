@@ -95,13 +95,6 @@ def test_pipeline_requires_a_model():
     assert Pipeline(model="histochrome").stages == ("stain",)
 
 
-def test_histochrome_network_matches_weight_names():
-    from himico.models.histochrome import StainPredictor
-    names = set(StainPredictor().state_dict())
-    assert "base_model.stain_matrix" in names and "stain_decoder.basis_module._basis" in names
-    assert len(names) == 55 and sum(p.numel() for p in StainPredictor().parameters()) == 45_596_506
-
-
 def test_update_check(monkeypatch):
     import pytest
     from himico import __version__

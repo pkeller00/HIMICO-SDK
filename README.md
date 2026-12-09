@@ -6,8 +6,7 @@ predictions, patch-level maps or virtual-stained slides, in one resumable comman
 | Model | Task | Paper / model |
 |---|---|---|
 | `insight-crc` | **INSIGHT**: survival risk, risk groups and patch-level risk maps in stage II/III colorectal cancer | [arXiv:2512.22262](https://arxiv.org/abs/2512.22262) |
-| `histochrome-v2` | H&E to RGB multiplex IHC for colorectal cancer, conditioned on UNI2-h features | [CRC HistoChrome export](https://huggingface.co/measty/himico_CRC_he2ihc) |
-| `histochrome` | Legacy H&E to RGB multiplex IHC model | [HistoChromeCode](https://github.com/measty/HistoChromeCode) |
+| `histochrome` | H&E to RGB multiplex IHC for colorectal cancer, conditioned on UNI2-h features | [CRC HistoChrome export](https://huggingface.co/measty/himico_CRC_he2ihc) |
 
 **How it works.** Slide processing (tissue masking, feature extraction, graph building) runs on your own machine. For
 INSIGHT, only the patient graph (patch features and edges: no images, coordinates or IDs) is sent to the HIMICO server
@@ -74,14 +73,14 @@ for f in sorted(Path("/path/to/graphs").glob("*.g")):
 pd.DataFrame(rows).to_csv("predictions.csv", index=False)
 ```
 
-## 3. Run HistoChrome v2
+## 3. Run HistoChrome
 
 Request access to [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h), then log in to Hugging Face:
 
 ```bash
 hf auth login
-himico verify --model histochrome-v2
-himico run --model histochrome-v2 --slides /path/to/slides --experiment crc_virtual_stain --batch-size 4
+himico verify --model histochrome
+himico run --model histochrome --slides /path/to/slides --experiment crc_virtual_stain --batch-size 4
 ```
 
 Inference runs locally and needs no HIMICO API key. The SDK loads the public EMA generator export from
@@ -89,29 +88,28 @@ Inference runs locally and needs no HIMICO API key. The SDK loads the public EMA
 and the gated UNI2-h encoder. Both are downloaded on first use and cached. It uses BF16 on supported CUDA GPUs and
 FP32 elsewhere.
 
-HistoChrome v2 reads 512 px tiles at 0.5 µm/px with 96 px overlap, selecting tissue with an Otsu mask. The SDK's
+HistoChrome reads 512 px tiles at 0.5 µm/px with 96 px overlap, selecting tissue with an Otsu mask. The SDK's
 rolling-band stitcher blends overlaps with a Hann window and its existing TIFF writer produces pyramidal RGB
-OME-TIFFs at 0.5 µm/px by default. Results are in `himico_runs/crc_virtual_stain/virtual_stain/histochrome-v2/`:
+OME-TIFFs at 0.5 µm/px by default. Results are in `himico_runs/crc_virtual_stain/virtual_stain/histochrome/`:
 
 ```
 <slide_id>.ome.tiff       virtual multiplex IHC slide
 <slide_id>_thumb.jpg      quick preview
 ```
 
-Re-run the same command to resume. The original `histochrome` model remains available under its existing name and
-weight layout.
+Re-run the same command to resume.
 
 To save on the input slide's native pixel grid while keeping model inference at 0.5 µm/px:
 
 ```bash
-himico run --model histochrome-v2 --slides /path/to/slides --experiment crc_virtual_stain \
+himico run --model histochrome --slides /path/to/slides --experiment crc_virtual_stain \
     --variant native --save-mpp native --batch-size 4
 ```
 
 `--save-mpp native` preserves the slide's exact baseline width and height and its separate X/Y microns-per-pixel
 values. Use a positive number, such as `--save-mpp 0.25`, for an explicit isotropic output resolution. Omitting
 `--save-mpp` retains the model-resolution output. The Python equivalent is
-`Pipeline(model="histochrome-v2", save_mpp="native")`; YAML accepts `save_mpp: native`, a positive number, or `null`
+`Pipeline(model="histochrome", save_mpp="native")`; YAML accepts `save_mpp: native`, a positive number, or `null`
 for the default.
 
 The writer resamples the stitched predictions into TIFF tiles and pyramid levels without allocating a full
@@ -123,8 +121,8 @@ For local or offline weights, pass `--weights-dir /path/to/weights` with this la
 
 ```
 /path/to/weights/
-  histochrome-v2/config.json
-  histochrome-v2/model.safetensors
+  histochrome/config.json
+  histochrome/model.safetensors
   uni2-h/pytorch_model.bin
 ```
 
@@ -164,8 +162,8 @@ warns at the start of a run if no key is set, so preprocessing a cohort never en
 | GrandQC tissue detection + artefact QC | [pkeller01/INSIGHT-preprocessing](https://huggingface.co/pkeller01/INSIGHT-preprocessing) | open (CC BY-NC-SA 4.0) |
 | CRC tissue classifier | [pkeller01/INSIGHT-preprocessing](https://huggingface.co/pkeller01/INSIGHT-preprocessing) | open (CC BY-NC-ND 4.0) |
 | UNI feature extractor | [MahmoodLab/UNI](https://huggingface.co/MahmoodLab/UNI) | request access from its authors, then `hf auth login` |
-| HistoChrome v2 generator | [measty/himico_CRC_he2ihc](https://huggingface.co/measty/himico_CRC_he2ihc) | public export in `uni2-h`, revision `v1.0` |
-| HistoChrome v2 foundation encoder | [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h) | request access from its authors, then `hf auth login` |
+| HistoChrome generator | [measty/himico_CRC_he2ihc](https://huggingface.co/measty/himico_CRC_he2ihc) | public export in `uni2-h`, revision `v1.0` |
+| HistoChrome foundation encoder | [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h) | request access from its authors, then `hf auth login` |
 
 These download on first use and are cached. On machines without internet, copy them into a folder and pass
 `--weights-dir` (layout: `himico weights --weights-dir DIR`). No access tokens are stored in this package.

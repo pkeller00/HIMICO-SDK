@@ -17,10 +17,9 @@ log = logging.getLogger("himico")
 PREPROCESSING_REPO = "pkeller01/INSIGHT-preprocessing"
 INSIGHT_REPO = "pkeller01/INSIGHT"
 UNI_REPO = "MahmoodLab/UNI"
-HISTOCHROME_REPO = "pkeller01/HistoChrome"
-HISTOCHROME_V2_REPO = "measty/himico_CRC_he2ihc"
+HISTOCHROME_REPO = "measty/himico_CRC_he2ihc"
 # The v1.0 export and its frozen foundation encoder, pinned to immutable revisions.
-HISTOCHROME_V2_REVISION = "e2d7a656234186a1b41ffaa29b6e9b390d30751d"
+HISTOCHROME_REVISION = "e2d7a656234186a1b41ffaa29b6e9b390d30751d"
 UNI2_REPO = "MahmoodLab/UNI2-h"
 
 
@@ -49,15 +48,12 @@ FILES: dict[str, WeightFile] = {f.key: f for f in [
                "INSIGHT CRC tissue classifier, CC BY-NC-ND 4.0"),
     WeightFile("verify/TCGA-4N-A93T.g", PREPROCESSING_REPO, "verify/TCGA-4N-A93T.g",
                "445b375470535d38f83116a74f6ca2db17fad79e8e351c5294a122c71418d951", "public TCGA example graph for `himico verify`"),
-    WeightFile("histochrome/histochrome_he2mihc.safetensors", HISTOCHROME_REPO, "histochrome_he2mihc.safetensors",
-               "5bbdb9845232f7d21a2e3b68d4e98d17f62d1849cb154dfc1fea019eeb3633e9",
-               "HistoChrome weights are not public yet: ask the HIMICO team, then put them in --weights-dir"),
-    WeightFile("histochrome-v2/config.json", HISTOCHROME_V2_REPO, "uni2-h/config.json",
+    WeightFile("histochrome/config.json", HISTOCHROME_REPO, "uni2-h/config.json",
                "6ee9985b9cb07089c2a6fd532082aee851cd3074c589f2158066f78c576fb288",
-               "HistoChrome v2 (UNIStainNet), CC BY-NC-ND 4.0", HISTOCHROME_V2_REVISION),
-    WeightFile("histochrome-v2/model.safetensors", HISTOCHROME_V2_REPO, "uni2-h/model.safetensors",
+               "HistoChrome (UNIStainNet), CC BY-NC-ND 4.0", HISTOCHROME_REVISION),
+    WeightFile("histochrome/model.safetensors", HISTOCHROME_REPO, "uni2-h/model.safetensors",
                "3b75255ac2033f6b5787a03a60fc400b77fd7acb1f16b05a1625cf361d179b3e",
-               "HistoChrome v2 (UNIStainNet), CC BY-NC-ND 4.0", HISTOCHROME_V2_REVISION),
+               "HistoChrome (UNIStainNet), CC BY-NC-ND 4.0", HISTOCHROME_REVISION),
     WeightFile("uni2-h/pytorch_model.bin", UNI2_REPO, "pytorch_model.bin",
                "6e077eda234bebc595868d918d3458d9dd32a050199b0ff04443b2f46a0a3b1e",
                "UNI2-h is gated by its authors: request access at https://huggingface.co/MahmoodLab/UNI2-h",

@@ -28,7 +28,7 @@ def test_changed_save_resolution_requires_new_workspace(tmp_path, monkeypatch):
     monkeypatch.setattr('himico.pipeline._environment', lambda: {})
     (tmp_path / 'slide.svs').write_bytes(b'synthetic')
     cohort = Cohort.from_folder(tmp_path)
-    pipe = Pipeline(model='histochrome-v2', device='cpu', output=str(tmp_path / 'workspace'))
+    pipe = Pipeline(model='histochrome', device='cpu', output=str(tmp_path / 'workspace'))
     pipe._prepare(cohort)
 
     # Workspaces written before save_mpp existed still use the model resolution.
@@ -48,7 +48,7 @@ def test_numeric_string_is_same_cached_resolution(tmp_path, monkeypatch):
     monkeypatch.setattr('himico.pipeline._environment', lambda: {})
     (tmp_path / 'slide.svs').write_bytes(b'synthetic')
     cohort = Cohort.from_folder(tmp_path)
-    pipe = Pipeline(model='histochrome-v2', device='cpu', output=str(tmp_path / 'workspace'), save_mpp=0.25)
+    pipe = Pipeline(model='histochrome', device='cpu', output=str(tmp_path / 'workspace'), save_mpp=0.25)
     pipe._prepare(cohort)
     Pipeline.from_workspace(pipe.workspace, save_mpp='0.25')._prepare(cohort)
 
@@ -70,7 +70,7 @@ def test_cli_forwards_output_resolution(monkeypatch, tmp_path, value, expected):
 
     monkeypatch.setattr('himico.pipeline.Pipeline', FakePipeline)
     monkeypatch.setattr(cli, '_cohort', lambda args: object())
-    cli.main(['run', '--model', 'histochrome-v2', '--slides', str(tmp_path), '--save-mpp', value])
+    cli.main(['run', '--model', 'histochrome', '--slides', str(tmp_path), '--save-mpp', value])
     assert captured['save_mpp'] == expected
 
 
@@ -78,7 +78,7 @@ def test_cli_invalid_output_resolution_has_clear_error(capsys):
     from himico.cli import main
 
     with pytest.raises(SystemExit) as error:
-        main(['run', '--model', 'histochrome-v2', '--slides', '/unused', '--save-mpp', 'nan'])
+        main(['run', '--model', 'histochrome', '--slides', '/unused', '--save-mpp', 'nan'])
     assert error.value.code == 2
     assert 'finite positive number' in capsys.readouterr().err
 
