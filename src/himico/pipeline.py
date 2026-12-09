@@ -44,7 +44,7 @@ from .wsi import device_for
 log = logging.getLogger("himico")
 STAGES = ("mask", "tissue", "features", "graphs", "predict")   # INSIGHT-style (graph) models; see Model.stages
 # config fields that change results; a workspace refuses a different value for these
-_RESULT_FIELDS = ("model", "mask", "tissue", "features", "graph", "mpp")
+_RESULT_FIELDS = ("model", "mask", "tissue", "features", "graph", "mpp", "save_mpp")
 
 
 class ConfigMismatch(RuntimeError):
@@ -75,6 +75,8 @@ class Pipeline:
             self.device = device_for(self.config.device)
             self._log_path = None
             return
+        if self.config.save_mpp is not None:
+            raise ValueError("save_mpp is only supported for virtual-staining models")
         if model_cls.features != self.config.features.model:
             raise ValueError(f"model {self.config.model!r} was trained on {model_cls.features!r} features, "
                              f"but features.model is {self.config.features.model!r}")
@@ -328,7 +330,8 @@ class Pipeline:
         out.mkdir(parents=True, exist_ok=True)
         with _model(lambda: get_model(c.model)(self.device, c.weights_dir)) as model:
             self._for_each(cohort.slides, lambda s: s.id, "stain", lambda s: (out / f"{s.id}.ome.tiff").exists(),
-                           lambda s: run_virtual_stain(model, s, out, c.batch_size, c.workers, c.mpp), retry_failed)
+                           lambda s: run_virtual_stain(model, s, out, c.batch_size, c.workers, c.mpp,
+                                                       save_mpp=c.save_mpp), retry_failed)
 
     def _check_update(self):
         """Stop before any work if the server offers a newer SDK (see update.py)."""
